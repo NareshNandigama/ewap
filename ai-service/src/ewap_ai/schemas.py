@@ -12,23 +12,8 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
-Identifier = Annotated[
-    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)
-]
-Question = Annotated[
-    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=2000)
-]
-LogMessage = Annotated[
-    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=2000)
-]
-RunStatus = Literal["PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELLED"]
-LogLevel = Literal["INFO", "WARN", "ERROR", "SUCCESS"]
-
-
-class Contract(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid", alias_generator=to_camel, serialize_by_alias=True
-    )
+from .contracts import Identifier, Question, LogMessage, RunStatus, LogLevel, Contract
+from .grounding import GroundingContext, GroundingResult
 
 
 class ExecutionLog(Contract):
@@ -57,6 +42,7 @@ class DiagnosticRequest(Contract):
     organization_id: Identifier
     question: Question
     workflow_run: WorkflowRunEvidence
+    grounding: GroundingContext | None = None
 
 
 class RootCauseAssessment(Contract):
@@ -64,8 +50,21 @@ class RootCauseAssessment(Contract):
     explanation: str
 
 
+class ModelFinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    hypothesis: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1000)]
+    log_id: Identifier
+    quote: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class ModelUsage(Contract):
+    model: Identifier
+    input_tokens: int = Field(ge=0, strict=True)
+    output_tokens: int = Field(ge=0, strict=True)
+
+
 class DiagnosticResponse(Contract):
-    analysis_mode: Literal["deterministic"] = "deterministic"
+    analysis_mode: Literal["deterministic", "llm"] = "deterministic"
     organization_id: Identifier
     workflow_run_id: Identifier
     execution_status: RunStatus
@@ -74,9 +73,12 @@ class DiagnosticResponse(Contract):
     root_cause: RootCauseAssessment
     limitations: list[str]
     next_steps: list[str]
+    findings: list[ModelFinding] | None = None
+    usage: ModelUsage | None = None
+    grounding: GroundingResult | None = None
 
 
 class HealthResponse(Contract):
     status: Literal["ok"] = "ok"
     service: Literal["ewap-ai-service"] = "ewap-ai-service"
-    analysis_mode: Literal["deterministic"] = "deterministic"
+    analysis_mode: Literal["deterministic", "llm"] = "deterministic"

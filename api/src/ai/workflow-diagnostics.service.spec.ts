@@ -7,7 +7,13 @@ import { AiAgentService } from './ai-agent.service.js';
 import { PythonDiagnosticsClient } from './python-diagnostics.client.js';
 import { WorkflowDiagnosticsService } from './workflow-diagnostics.service.js';
 
-const run = { id: 'run-1', status: 'FAILED', logs: [] };
+const run = {
+  id: 'run-1',
+  status: 'FAILED',
+  logs: [],
+  _count: { logs: 0 },
+  dispatchEnabled: false,
+};
 const report = {
   analysisMode: 'deterministic',
   organizationId: 'org-1',
@@ -78,6 +84,23 @@ describe('Workflow diagnostics integration', () => {
       }),
     );
     expect(fetchMock).toHaveBeenCalledOnce();
+    expect(llm.generate).not.toHaveBeenCalled();
+  });
+
+  it('labels Python model responses and avoids a duplicate TypeScript model call', async () => {
+    const { service, fetchMock, llm } = setup();
+    fetchMock.mockResolvedValue(
+      Response.json({
+        ...report,
+        analysisMode: 'llm',
+        findings: [],
+        usage: { model: 'test-model', inputTokens: 100, outputTokens: 20 },
+      }),
+    );
+    const result = await service.diagnose('What failed?', 'run-1', 'org-1');
+    expect(result.source).toBe('python-llm');
+    expect(result.answer).toContain('unverified hypotheses');
+    expect(result.answer).not.toContain('no LLM call');
     expect(llm.generate).not.toHaveBeenCalled();
   });
 

@@ -36,6 +36,8 @@ if (!pythonUrl || !serviceKey) {
 
 const runId = '00000000-0000-4000-8000-000000000001';
 const fixtureRun = {
+  _count: { logs: 1 },
+  dispatchEnabled: false,
   id: runId,
   status: 'FAILED',
   logs: [
@@ -77,6 +79,7 @@ describe('Live Python diagnostics boundary (fixture database/model)', () => {
         {
           provide: ConfigService,
           useValue: new ConfigService({
+            RATE_LIMIT_ENABLED: false,
             AI_DIAGNOSTICS_URL: pythonUrl,
             AI_SERVICE_API_KEY: serviceKey,
             AI_DIAGNOSTICS_TIMEOUT_MS: 3000,
@@ -192,6 +195,7 @@ describe('Live Python diagnostics boundary (fixture database/model)', () => {
     const runs = app.get(WorkflowRunService);
     const wrongKeyClient = new PythonDiagnosticsClient(
       new ConfigService({
+        RATE_LIMIT_ENABLED: false,
         AI_DIAGNOSTICS_URL: pythonUrl,
         AI_SERVICE_API_KEY: 'deliberately-wrong-' + 'x'.repeat(32),
       }),

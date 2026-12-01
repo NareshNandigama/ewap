@@ -19,13 +19,16 @@ analyze execution status and failures.
 - Workflow creation and management
 - Workflow execution history
 - Workflow run status tracking
+- Shared Redis rate limits for authentication and tenant/user AI requests
 - JWT authentication
 - Role-based authorization with ADMIN and MEMBER roles
 - Guest access for the public demo
 - Real-time workflow status architecture using WebSockets
-- RabbitMQ-based asynchronous workflow execution architecture
-- Redis-backed optional cache layer for workflow runs and diagnostic results
-- Streaming AI responses
+- Authenticated worker status callbacks and tenant-scoped WebSocket subscriptions
+- Transactional workflow dispatch outbox, recoverable worker leases, and confirmed RabbitMQ retry/DLQ handoff
+- Optional Redis diagnostic caching keyed by evidence and model/prompt versions
+- SSE AI responses with persisted completion, failure, and cancellation states
+- Tenant-owned runbook ingestion with revision history and atomic chunk replacement
 - Workflow-run-aware AI diagnostics
 - AI conversation persistence
 - Dockerized backend
@@ -156,6 +159,11 @@ The public production demo currently runs with messaging disabled, so newly
 created workflow runs are persisted as PENDING rather than dispatched to a
 background worker.
 
+Worker callback credentials and socket authentication are documented in
+[workflow status security](docs/workflow-status-security.md). Durable dispatch,
+execution recovery, streaming, database TLS/readiness, and cross-replica status
+fan-out are documented in [architecture hardening](docs/architecture-hardening.md).
+
 
 ## AI Assistant
 
@@ -226,7 +234,7 @@ and a normal JWT.
 ### Cache
 
 - Redis 7 for optional response caching and short-lived workflow metadata
-- Cache is tenant-scoped and safe to disable without breaking PostgreSQL-backed requests
+- Diagnostic caching is tenant-scoped and optional; workflow reads use PostgreSQL directly
 
 ### Frontend
 
@@ -309,10 +317,34 @@ ewap/
 The Python diagnostics service has independent setup and test instructions
 in [ai-service/README.md](ai-service/README.md). It provides rule-based reports
 with optional authenticated NestJS integration and TypeScript fallback. Python
-does not call an LLM yet. Implementation status and the
+defaults to deterministic analysis and now supports opt-in LangGraph/OpenAI
+structured hypotheses; see the service README for limits and configuration.
+Tenant-scoped runbook ingestion is documented in
+[runbook ingestion](docs/runbook-ingestion.md). Authorized keyword/vector/hybrid
+[runbook retrieval](docs/runbook-retrieval.md) is available; combining passages
+with diagnostic answers is available through the opt-in
+[grounded diagnostic path](docs/grounded-diagnostics.md). Offline evaluation passes;
+live model acceptance remains pending after an HTTP 429 provider response.
+Implementation status and the
 next phases are tracked in [the engineering roadmap](docs/engineering-roadmap.md).
+[GitHub Actions CI and deployment images](docs/ci-cd.md) describes how to
+verify changes and publish a release candidate for AWS or Azure.
 An isolated Python Docker setup and live NestJS-to-Python verification command
-are documented in the service README; the full-stack Compose work is a later task.
+are documented in the service README. The complete isolated local stack is
+available through [full-stack Compose](docs/local-stack.md).
+
+### Complete local stack
+
+```sh
+node scripts/local-stack.mjs init
+node scripts/local-stack.mjs up
+node scripts/local-stack.mjs account
+node scripts/local-stack.mjs smoke
+```
+
+Open `http://localhost:18080/login`; local login credentials are stored in the
+ignored `.env.stack-local`. See [local stack](docs/local-stack.md) for ports,
+TLS, persistence, backup/restore checks, and stopping the stack.
 
 ### Prerequisites
 
@@ -328,7 +360,11 @@ Environment-specific configuration such as database credentials, JWT
 configuration, messaging configuration, frontend URL, and AI provider
 credentials should be supplied through environment variables.
 
-[Exact local setup commands should match the repository configuration.]
+Quota defaults, Redis outage behavior, and local verification are documented in
+[rate limiting](docs/rate-limiting.md).
+
+API environment requirements and the isolated Docker startup check are documented
+in [API configuration](docs/api-configuration.md).
 
 
 ## Current Scope
@@ -349,9 +385,8 @@ EWAP currently focuses on:
 - Conversation persistence
 - Production deployment
 
-Future iterations can extend the platform with areas such as retry/DLQ
-processing, transactional outbox, observability, RAG, AI evaluation, and
-more granular authorization.
+Future iterations can extend the platform with real workflow steps, rate and cost
+controls, observability, RAG, AI evaluation, and more granular authorization.
 
 
 ## Author
