@@ -31,6 +31,8 @@ export const environmentSchema = Joi.object({
   DB_USER: productionRequired,
   DB_PASSWORD: productionRequired,
   JWT_SECRET: Joi.string().required(),
+  GOOGLE_OAUTH_CLIENT_ID: Joi.string().trim().empty('').optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: Joi.string().trim().empty('').optional(),
   FRONTEND_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .required(),

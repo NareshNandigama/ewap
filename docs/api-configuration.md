@@ -36,6 +36,24 @@ subscriber, and enabled-broker readiness is `/api/v1/health/ready`. No migration
 run as part of API startup. See [H4–H9](architecture-hardening.md) for the runtime
 contract and rollout limits.
 
+## Google sign-in
+
+Create a Google OAuth **Web application** client. Register the exact redirect URI
+`<FRONTEND_URL>/login/google/callback`. For example, use
+`http://localhost:18080/login/google/callback` for the default Compose gateway.
+Use HTTPS for the public frontend and register its actual destination hostname
+when the résumé link redirects there.
+
+Apply the Prisma migrations, then set `GOOGLE_OAUTH_CLIENT_ID` and
+`GOOGLE_OAUTH_CLIENT_SECRET` in the API environment. For Compose, set them in
+the ignored `.env.stack-local` file. The login page shows Google sign-in when
+both settings are present. Keep the secret on the API and exclude OAuth
+callback query strings from reverse proxy access logs.
+
+A new Google identity gets its own EWAP workspace. Returning users are matched
+by Google's stable subject identifier. An email already used by a password
+account requires password sign-in. See the [Google OAuth client setup](https://developers.google.com/identity/protocols/oauth2/web-server).
+
 ## Repeatable checks
 
 From the repository root:

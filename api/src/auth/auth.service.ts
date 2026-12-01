@@ -105,7 +105,7 @@ export class AuthService {
     return this.createAccessToken(user);
   }
 
-  private async createAccessToken(user: {
+  async createAccessToken(user: {
     id: string;
     email: string;
     organizationId: string;

@@ -3,7 +3,7 @@ import { AuthController } from './auth.controller.js';
 describe('AuthController', () => {
   it('forwards registration and preserves login/demo routes', async () => {
     const service = { register: vi.fn(), login: vi.fn(), demoLogin: vi.fn() };
-    const controller = new AuthController(service as never);
+    const controller = new AuthController(service as never, {} as never);
     const dto = {
       organizationName: 'Organization',
       name: 'Owner',

@@ -9,6 +9,7 @@ import { AiConversationService } from '../ai/ai-conversation.service.js';
 import { WorkflowDiagnosticsService } from '../ai/workflow-diagnostics.service.js';
 import { AuthController } from '../auth/auth.controller.js';
 import { AuthService } from '../auth/auth.service.js';
+import { GoogleOAuthService } from '../auth/google-oauth.service.js';
 import { RedisService } from '../redis/redis.service.js';
 
 it('enforces actual HTTP routes before auth writes/provider calls and after JWT authentication', async () => {
@@ -25,6 +26,7 @@ it('enforces actual HTTP routes before auth writes/provider calls and after JWT 
       { provide: AiConversationService, useValue: {} },
       { provide: WorkflowDiagnosticsService, useValue: { diagnose } },
       { provide: AuthService, useValue: { register } },
+      { provide: GoogleOAuthService, useValue: {} },
     ],
   }).compile();
   const app = module.createNestApplication({ logger: false });

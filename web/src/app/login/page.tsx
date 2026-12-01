@@ -4,6 +4,7 @@ import {
   FormEvent,
   Suspense,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -17,6 +18,11 @@ import {
   setAccessToken,
 } from '@/lib/auth/auth';
 import { API_BASE_URL } from '@/lib/constants';
+import {
+  finishGoogleLogin,
+  loginDestination,
+  startGoogleLogin,
+} from '@/lib/auth/google';
 
 type AuthResponse = {
   accessToken: string;
@@ -45,22 +51,68 @@ function LoginContent() {
     useState(false);
 
   const [error, setError] = useState('');
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const completingGoogleLogin = useRef(false);
 
   const returnTo =
     searchParams.get('returnTo');
 
-  const destination =
-    returnTo &&
-    returnTo.startsWith('/') &&
-    !returnTo.startsWith('//')
-      ? returnTo
-      : '/';
+  const destination = loginDestination(returnTo);
 
   useEffect(() => {
+    if (completingGoogleLogin.current) return;
+    const result = new URLSearchParams(window.location.hash.slice(1));
+    if (result.get('google') === '1') {
+      completingGoogleLogin.current = true;
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search,
+      );
+      void Promise.resolve()
+        .then(() => {
+          setIsGoogleLoading(true);
+          return finishGoogleLogin(result);
+        })
+        .then(({ accessToken, destination }) => {
+          setAccessToken(accessToken);
+          router.replace(destination);
+        })
+        .catch((error: unknown) => {
+          setError(error instanceof Error ? error.message : 'Unable to sign in with Google');
+        })
+        .finally(() => {
+          completingGoogleLogin.current = false;
+          setIsGoogleLoading(false);
+        });
+      return;
+    }
     if (getAccessToken()) {
       router.replace(destination);
     }
   }, [destination, router]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`${API_BASE_URL}/auth/google`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok) setGoogleEnabled((await response.json()).enabled === true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    setError('');
+    setIsGoogleLoading(true);
+    try {
+      await startGoogleLogin(destination);
+    } catch {
+      setError('Unable to start Google sign-in. Please try again.');
+      setIsGoogleLoading(false);
+    }
+  };
 
   const completeLogin = (
     accessToken: string,
@@ -148,7 +200,7 @@ function LoginContent() {
   };
 
   const isBusy =
-    isLoading || isGuestLoading;
+    isLoading || isGuestLoading || isGoogleLoading;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
@@ -235,6 +287,17 @@ function LoginContent() {
               : 'Sign in'}
           </button>
         </form>
+
+        {googleEnabled && (
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={isBusy}
+            className="mt-4 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isGoogleLoading ? 'Connecting to Google...' : 'Continue with Google'}
+          </button>
+        )}
 
         <div className="my-6 flex items-center gap-4">
           <div className="h-px flex-1 bg-slate-200" />
