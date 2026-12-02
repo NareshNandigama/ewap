@@ -26,9 +26,10 @@ when the first hosted run passes.
 
 ## Publish a release candidate
 
-After the changes land on the default branch, open **Actions → Publish
-deployment images → Run workflow** and select that branch. Publication reruns
-CI for the selected commit before it pushes images. GitHub's repository token
+Pushes to `main` publish images after CI passes. To publish manually, open
+**Actions → Publish deployment images → Run workflow** and select the default
+branch. Publication runs CI for the selected commit before it pushes images.
+GitHub's repository token
 only needs package write access in the publishing jobs. Each image gets a
 commit tag, and the workflow summary and **deployment-images** artifact
 contain immutable SHA-256 image references for the web, API, worker, Python,
@@ -40,7 +41,44 @@ Socket.IO URL before publishing. Next.js embeds that value at build time.
 Set the web container's private upstream `EWAP_API_URL` at runtime.
 A new public socket URL requires a new web build.
 
-## Deploy the image set
+## Deploy to the existing Lightsail host
+
+Create the GitHub environment `lightsail-production`. Set these repository
+Actions variables before the first rollout:
+
+| Variable | Value |
+| --- | --- |
+| `EWAP_LIGHTSAIL_HOST` | The instance's static address |
+| `EWAP_LIGHTSAIL_KNOWN_HOSTS` | The matching OpenSSH host-key line, verified against Lightsail |
+| `EWAP_LIGHTSAIL_ORIGIN` | The public HTTPS origin, without a trailing slash |
+
+Add `EWAP_LIGHTSAIL_SSH_KEY` as an environment secret. Use a dedicated SSH
+key accepted by the instance's `ubuntu` deployment account. This account needs
+sudo to manage Docker and the existing `ewap-demo.service`. Protect the
+environment as production access. The host must already have the live
+`/home/ubuntu/ewap/.env.stack-local` and Compose project. The rollout reuses the
+same volumes and sends the workflow's short-lived registry token over SSH
+for image pulls. It removes the temporary Docker login after each run.
+
+On the default branch, manually dispatch **Publish deployment images** with
+**Deploy the published release to AWS Lightsail** selected. The rollout waits
+for the Compose migration and health checks, then runs the full-stack smoke
+test and checks the public résumé link and demo sign-in. After a successful
+manual run, set repository variable `EWAP_LIGHTSAIL_AUTO_DEPLOY=true` to deploy
+successful `main` builds automatically.
+
+The host retains release files and image digests under
+`/home/ubuntu/ewap/releases`. The `active-release` and `previous-release`
+symlinks identify the last two host-verified releases once two have run.
+Reboot starts the active release. For a failed update, check migration
+compatibility before restarting an earlier release with its two Compose
+files and the same project name and runtime environment. The workflow does
+not revert database migrations.
+
+Vercel's source-controlled redirect in `web/vercel.json` preserves
+`https://ewap.vercel.app/login` as the entry point to the AWS demo.
+
+## Deploy the image set to other targets
 
 Use the manifest from a successful publish run as the deployment input.
 Provision the target environment and its PostgreSQL/pgvector, RabbitMQ, and
@@ -61,10 +99,5 @@ Verify that job succeeds before updating services. Check API readiness,
 frontend login, workflow dispatch, and diagnostics after the rollout. Keep
 the previous image manifest for rollback and check schema compatibility
 before reverting applications.
-
-The current workflows stop at publishing. A cloud rollout job should use
-a GitHub environment and a narrowly scoped cloud identity once the account,
-region, registry, and deployment targets are selected. GitHub Actions
-supports OIDC for short-lived AWS and Azure access.
 
 [GitHub image publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images) · [AWS OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [Azure OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure) · [ECS registry authentication](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/private-auth.html) · [Azure managed identity pulls](https://learn.microsoft.com/en-us/azure/container-apps/managed-identity-image-pull)

@@ -1,7 +1,14 @@
 name: Publish deployment images
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the published release to AWS Lightsail
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,7 +53,7 @@ jobs:
           BUILD_CONTEXT: ${{ matrix.image.context }}
           DOCKERFILE: ${{ matrix.image.dockerfile }}
           BUILD_TARGET: ${{ matrix.image.target }}
-          NEXT_PUBLIC_WEBSOCKET_URL: ${{ vars.NEXT_PUBLIC_WEBSOCKET_URL }}
+          NEXT_PUBLIC_WEBSOCKET_URL: ${{ vars.NEXT_PUBLIC_WEBSOCKET_URL || vars.EWAP_LIGHTSAIL_ORIGIN }}
         run: |
           repository="ghcr.io/${GITHUB_REPOSITORY,,}-$IMAGE"
           options=()
@@ -70,6 +77,66 @@ jobs:
           name: image-${{ matrix.image.name }}
           path: ${{ runner.temp }}/${{ matrix.image.name }}.json
           if-no-files-found: error
+
+  deploy:
+    name: Deploy to AWS Lightsail
+    needs: manifest
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy) ||
+       (github.event_name == 'push' && vars.EWAP_LIGHTSAIL_AUTO_DEPLOY == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: lightsail-production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: deployment-images
+      - name: Pull and start the verified image set on Lightsail
+        env:
+          LIGHTSAIL_HOST: ${{ vars.EWAP_LIGHTSAIL_HOST }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.EWAP_LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ vars.EWAP_LIGHTSAIL_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EWAP_PUBLIC_ORIGIN: ${{ vars.EWAP_LIGHTSAIL_ORIGIN }}
+          NEXT_PUBLIC_WEBSOCKET_URL: ${{ vars.NEXT_PUBLIC_WEBSOCKET_URL || vars.EWAP_LIGHTSAIL_ORIGIN }}
+        run: |
+          test -n "$LIGHTSAIL_SSH_KEY"
+          test -n "$LIGHTSAIL_KNOWN_HOSTS"
+          [[ "$LIGHTSAIL_HOST" =~ ^[0-9A-Za-z.-]+$ ]]
+          [[ "$EWAP_PUBLIC_ORIGIN" == https://* && "$NEXT_PUBLIC_WEBSOCKET_URL" == "$EWAP_PUBLIC_ORIGIN" ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$LIGHTSAIL_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts"
+            -i "$ssh_dir/key" "ubuntu@$LIGHTSAIL_HOST")
+          jq -e --arg commit "$GITHUB_SHA" --arg registry "ghcr.io/${GITHUB_REPOSITORY,,}" '
+            select(.commit == $commit and
+              (.images | keys) == ["ai-service", "api", "migrate", "web", "worker"])
+            | .images | to_entries | map(
+              . as $image | select($image.value | startswith($registry + "-" + $image.key + "@sha256:"))
+              | select(.value | test("@sha256:[0-9a-f]{64}$"))
+              | {key, value: {image: .value}}
+            )
+            | select(length == 5) | {services: from_entries}
+          ' deployment-images.json > compose.release.json
+          release=$("${ssh_cmd[@]}" 'mkdir -p /home/ubuntu/ewap/releases && mktemp -d /home/ubuntu/ewap/releases/release.XXXXXXXX')
+          [[ "$release" =~ ^/home/ubuntu/ewap/releases/release\.[0-9A-Za-z]{8}$ ]]
+          tar -cf - compose.local.yml compose.release.json docker/local scripts/deploy-lightsail.sh scripts/local-smoke.mjs |
+            "${ssh_cmd[@]}" "tar -xf - -C $release"
+          [[ "$GITHUB_ACTOR" =~ ^[0-9A-Za-z_-]+(\[bot\])?$ ]]
+          printf '%s\n' "$GHCR_TOKEN" |
+            "${ssh_cmd[@]}" "sudo bash $release/scripts/deploy-lightsail.sh $release '$GITHUB_ACTOR'"
+          node scripts/verify-lightsail-release.mjs
 
   manifest:
     name: Collect deployment image digests
