@@ -1,3 +1,4 @@
+import { RunbookModule } from './runbook/runbook.module.js';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -13,25 +14,20 @@ import { MessagingModule } from './messaging/messaging.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { IntegrationEventsModule } from './integration-events/integration-events.module.js';
-import Joi from 'joi';
+import { RedisModule } from './redis/redis.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
+import { environmentSchema } from './config/environment.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      validationSchema: Joi.object({
-        NODE_ENV: Joi.string().valid('development', 'production').default('development'),
-        PORT: Joi.number().default(3000),
-        APP_NAME: Joi.string().default('EWAP API'),
-        APP_VERSION: Joi.string().default('1.0.0'),
-        DATABASE_URL: Joi.string().required(),
-        RABBITMQ_URL: Joi.string().optional(),
-        GEMINI_API_KEY: Joi.string().required(),
-        FRONTEND_URL: Joi.string().optional(),
-        ENABLE_MESSAGING: Joi.boolean().default(true),
-      }),
+      ignoreEnvFile: true,
+      validationSchema: environmentSchema,
     }),
     HealthModule,
+    RunbookModule,
+    AnalyticsModule,
     ProjectModule,
     PrismaModule,
     OrganizationModule,
@@ -39,9 +35,10 @@ import Joi from 'joi';
     WorkflowModule,
     WorkflowRunModule,
     MessagingModule,
+    RedisModule,
     AiModule,
     AuthModule,
-    IntegrationEventsModule
+    IntegrationEventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
