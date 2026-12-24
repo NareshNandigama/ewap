@@ -18,6 +18,11 @@ Open **Actions → CI** on GitHub. CI runs on pull requests and pushes to
    registration, tenant boundaries, dispatch and worker execution, authenticated
    WebSockets, PostgreSQL TLS, deterministic diagnostics, and runbook search.
    It uses synthetic data and can run without cloud or model credentials.
+4. The Lightsail release checks reject mutable or incomplete image manifests and
+   exercise every public post-deployment check without contacting production.
+
+The final **EWAP CI passed** job depends on all four groups, so a release-policy
+regression cannot be hidden by otherwise successful application jobs.
 
 To learn the pipeline, open a small pull request, inspect the individual job
 logs, and follow a change from a failing check to a passing run. Configure
@@ -70,7 +75,10 @@ successful `main` builds automatically.
 The host retains release files and image digests under
 `/home/ubuntu/ewap/releases`. The `active-release` and `previous-release`
 symlinks identify the last two host-verified releases once two have run.
-Reboot starts the active release. For a failed update, check migration
+The production override applies `unless-stopped` to every long-running service;
+the one-shot TLS setup and migration services remain exempt. Docker daemon or
+host restarts therefore recover the active stack, while an intentional
+`docker compose stop` remains stopped. Reboot starts the active release. For a failed update, check migration
 compatibility before restarting an earlier release with its two Compose
 files and the same project name and runtime environment. The workflow does
 not revert database migrations.
