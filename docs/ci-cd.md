@@ -101,3 +101,23 @@ the previous image manifest for rollback and check schema compatibility
 before reverting applications.
 
 [GitHub image publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images) · [AWS OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [Azure OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure) · [ECS registry authentication](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/private-auth.html) · [Azure managed identity pulls](https://learn.microsoft.com/en-us/azure/container-apps/managed-identity-image-pull)
+
+### Lightsail resource checks
+
+The rollout sets 384 MiB RAM and 512 MiB combined RAM plus swap per API
+and RabbitMQ container. Both and the worker restart after unexpected exits.
+Check these limits under representative load before increasing traffic.
+
+The deployment installs a five-minute systemd timer. Inspect readings with
+`sudo journalctl -u ewap-health -n 20`. Run a check manually with
+`sudo /usr/bin/python3 /usr/local/sbin/ewap-health`. A failed check signals
+less than 300 MiB available, at least 90% CPU over five seconds, at least
+85% root disk usage, 20,000 allocated file handles or more, or a missing,
+stopped or unhealthy long-running service. One-shot jobs are excluded.
+If file counts rise, inspect containerd shim descriptor counts and map
+the shim IDs to containers before restarting the affected service.
+
+After merging to the default branch, Lightsail health checks the public
+API and runs the host monitor via the deployment SSH account twice an hour.
+Failures use GitHub Actions notifications. Verify repository notification
+settings and environment approval rules before relying on unattended alerts.

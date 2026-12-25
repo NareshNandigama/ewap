@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test scripts/verify-lightsail-release.test.mjs
+      - run: python3 scripts/test_lightsail_health.py
 
   javascript:
     name: ${{ matrix.app }} tests and build

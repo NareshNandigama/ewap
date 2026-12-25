@@ -53,3 +53,4 @@ ExecStop=/usr/bin/docker compose --project-name ewap-local --env-file /home/ubun
 TimeoutStartSec=360
 UNIT
 systemctl daemon-reload
+bash "$release/scripts/install-lightsail-health.sh"
