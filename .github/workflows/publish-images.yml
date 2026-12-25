@@ -119,18 +119,8 @@ jobs:
           ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes
             -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts"
             -i "$ssh_dir/key" "ubuntu@$LIGHTSAIL_HOST")
-          jq -e --arg commit "$GITHUB_SHA" --arg registry "ghcr.io/${GITHUB_REPOSITORY,,}" '
-            select(.commit == $commit and
-              (.images | keys) == ["ai-service", "api", "migrate", "web", "worker"])
-            | .images | to_entries | map(
-              . as $image | select($image.value | startswith($registry + "-" + $image.key + "@sha256:"))
-              | select(.value | test("@sha256:[0-9a-f]{64}$"))
-              | {key, value: {image: .value}}
-            )
-            | select(length == 5) | {services: from_entries}
-            | (.services.api, .services.rabbitmq) += {restart: "unless-stopped", mem_limit: "384m", memswap_limit: "512m"}
-            | .services.worker.restart = "unless-stopped"
-          ' deployment-images.json > compose.release.json
+          jq -e --arg commit "$GITHUB_SHA" --arg registry "ghcr.io/${GITHUB_REPOSITORY,,}" \
+            -f scripts/lightsail-compose-override.jq deployment-images.json > compose.release.json
           release=$("${ssh_cmd[@]}" 'mkdir -p /home/ubuntu/ewap/releases && mktemp -d /home/ubuntu/ewap/releases/release.XXXXXXXX')
           [[ "$release" =~ ^/home/ubuntu/ewap/releases/release\.[0-9A-Za-z]{8}$ ]]
           tar -cf - compose.local.yml compose.release.json docker/local scripts/deploy-lightsail.sh scripts/local-smoke.mjs scripts/lightsail-health.py scripts/install-lightsail-health.sh |
