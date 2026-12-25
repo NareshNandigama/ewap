@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Fail CI when a workflow executes mutable third-party action code."""
+
+from pathlib import Path
+import re
+
+
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+USES = re.compile(r"^\s*(?:-\s*)?uses:\s*([^#\s]+)", re.MULTILINE)
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+def violations(workflows: Path = WORKFLOWS) -> list[str]:
+    failures: list[str] = []
+    for workflow in sorted(workflows.glob("*.y*ml")):
+        text = workflow.read_text()
+        if "pull_request_target:" in text:
+            failures.append(f"{workflow.name}: pull_request_target is forbidden")
+        for reference in USES.findall(text):
+            if reference.startswith("./"):
+                continue
+            action, separator, version = reference.rpartition("@")
+            if not separator or not action or not COMMIT.fullmatch(version):
+                failures.append(f"{workflow.name}: mutable action reference {reference}")
+    return failures
+
+
+if __name__ == "__main__":
+    problems = violations()
+    if problems:
+        raise SystemExit("\n".join(problems))
+    print("Workflow policy passed: external actions are pinned to commit SHAs.")
