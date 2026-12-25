@@ -11,6 +11,20 @@ permissions:
   contents: read
 
 jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Restore synthetic EWAP data on PostgreSQL 16
+        run: |
+          docker run --rm --network none --user postgres \
+            -v "$PWD/api/prisma/migrations:/repo/api/prisma/migrations:ro" \
+            -v "$PWD/scripts/restore-drill.sh:/repo/scripts/restore-drill.sh:ro" \
+            --entrypoint bash pgvector/pgvector:pg16 /repo/scripts/restore-drill.sh
+
   release-checks:
     name: Lightsail release checks
     runs-on: ubuntu-latest

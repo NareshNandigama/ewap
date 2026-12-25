@@ -129,3 +129,13 @@ After merging to the default branch, Lightsail health checks the public
 API and runs the host monitor via the deployment SSH account twice an hour.
 Failures use GitHub Actions notifications. Verify repository notification
 settings and environment approval rules before relying on unattended alerts.
+
+### Disposable database restore drill
+
+Run `bash scripts/restore-drill.sh` as a non-root user with PostgreSQL server
+and client tools on PATH and pgvector installed. CI runs the same drill
+in a network-isolated PostgreSQL 16 container. It builds a temporary cluster
+with a private Unix socket, applies the SQL migrations, dumps synthetic
+runbook data and restores the archive into another empty database. The
+checks cover the tenant foreign key and vector contents. The cluster and
+dump are removed on exit. This drill neither reads nor protects live data.
