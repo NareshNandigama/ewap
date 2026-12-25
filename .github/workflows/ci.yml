@@ -11,6 +11,35 @@ permissions:
   contents: read
 
 jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Restore synthetic EWAP data on PostgreSQL 16
+        run: |
+          docker run --rm --network none --user postgres \
+            -v "$PWD/api/prisma/migrations:/repo/api/prisma/migrations:ro" \
+            -v "$PWD/scripts/restore-drill.sh:/repo/scripts/restore-drill.sh:ro" \
+            --entrypoint bash pgvector/pgvector:pg16 /repo/scripts/restore-drill.sh
+
+  release-checks:
+    name: Lightsail release checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test release manifest and public verification
+        run: node --test scripts/*lightsail*.test.mjs
+      - run: python3 scripts/test_lightsail_health.py
+
   javascript:
     name: ${{ matrix.app }} tests and build
     runs-on: ubuntu-latest
@@ -112,7 +141,7 @@ jobs:
   verified:
     name: EWAP CI passed
     if: always()
-    needs: [javascript, python, compose]
+    needs: [restore-drill, release-checks, javascript, python, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

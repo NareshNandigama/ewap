@@ -731,3 +731,16 @@ contexts, but a prototype would need to preserve Prisma generation, the web
 build's `NEXT_PUBLIC_WEBSOCKET_URL` input, and independent image builds.
 Measure clean and warm CI builds before deciding to migrate.
 [pnpm workspaces](https://pnpm.io/workspaces/) · [Turborepo Docker guide](https://turborepo.dev/docs/guides/tools/docker)
+
+## December 25 release verification
+
+The Lightsail demo recovered from memory exhaustion. Host monitoring runs
+every five minutes. The [release instructions](ci-cd.md) cover the separate
+GitHub checks, restart policies and disposable restore drill. Recurring
+descriptor growth remains a risk. The drill passed on PostgreSQL 16 and 17
+with synthetic data. Production backups are outside the current demo scope.
+
+The local Compose smoke passed all 12 checks using cached images. The
+offline Python grounding suite passed all 12 fixtures. See the
+[benchmark record](agent-benchmark.md) for the separate Gemini live results.
+Real-provider acceptance remains open.

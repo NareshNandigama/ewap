@@ -18,6 +18,11 @@ Open **Actions → CI** on GitHub. CI runs on pull requests and pushes to
    registration, tenant boundaries, dispatch and worker execution, authenticated
    WebSockets, PostgreSQL TLS, deterministic diagnostics, and runbook search.
    It uses synthetic data and can run without cloud or model credentials.
+4. The Lightsail release checks reject mutable or incomplete image manifests and
+   exercise every public post-deployment check without contacting production.
+
+The final **EWAP CI passed** job depends on all four groups, so a release-policy
+regression cannot be hidden by otherwise successful application jobs.
 
 To learn the pipeline, open a small pull request, inspect the individual job
 logs, and follow a change from a failing check to a passing run. Configure
@@ -70,7 +75,10 @@ successful `main` builds automatically.
 The host retains release files and image digests under
 `/home/ubuntu/ewap/releases`. The `active-release` and `previous-release`
 symlinks identify the last two host-verified releases once two have run.
-Reboot starts the active release. For a failed update, check migration
+The production override applies `unless-stopped` to every long-running service;
+the one-shot TLS setup and migration services remain exempt. Docker daemon or
+host restarts therefore recover the active stack, while an intentional
+`docker compose stop` remains stopped. Reboot starts the active release. For a failed update, check migration
 compatibility before restarting an earlier release with its two Compose
 files and the same project name and runtime environment. The workflow does
 not revert database migrations.
@@ -101,3 +109,33 @@ the previous image manifest for rollback and check schema compatibility
 before reverting applications.
 
 [GitHub image publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images) · [AWS OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [Azure OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure) · [ECS registry authentication](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/private-auth.html) · [Azure managed identity pulls](https://learn.microsoft.com/en-us/azure/container-apps/managed-identity-image-pull)
+
+### Lightsail resource checks
+
+The rollout sets 384 MiB RAM and 512 MiB combined RAM plus swap per API
+and RabbitMQ container. Both and the worker restart after unexpected exits.
+Check these limits under representative load before increasing traffic.
+
+The deployment installs a five-minute systemd timer. Inspect readings with
+`sudo journalctl -u ewap-health -n 20`. Run a check manually with
+`sudo /usr/bin/python3 /usr/local/sbin/ewap-health`. A failed check signals
+less than 300 MiB available, at least 90% CPU over five seconds, at least
+85% root disk usage, 20,000 allocated file handles or more, or a missing,
+stopped or unhealthy long-running service. One-shot jobs are excluded.
+If file counts rise, inspect containerd shim descriptor counts and map
+the shim IDs to containers before restarting the affected service.
+
+After merging to the default branch, Lightsail health checks the public
+API and runs the host monitor via the deployment SSH account twice an hour.
+Failures use GitHub Actions notifications. Verify repository notification
+settings and environment approval rules before relying on unattended alerts.
+
+### Disposable database restore drill
+
+Run `bash scripts/restore-drill.sh` as a non-root user with PostgreSQL server
+and client tools on PATH and pgvector installed. CI runs the same drill
+in a network-isolated PostgreSQL 16 container. It builds a temporary cluster
+with a private Unix socket, applies the SQL migrations, dumps synthetic
+runbook data and restores the archive into another empty database. The
+checks cover the tenant foreign key and vector contents. The cluster and
+dump are removed on exit. This drill neither reads nor protects live data.

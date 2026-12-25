@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config';
+import { RedisService } from '../src/redis/redis.service.js';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { analyticsTestClient } from './analytics-test-db.js';
@@ -362,6 +364,11 @@ describe('live HTTP streaming terminal states', () => {
       providers: [
         AiConversationService,
         { provide: PrismaService, useValue: db },
+        { provide: ConfigService, useValue: new ConfigService() },
+        {
+          provide: RedisService,
+          useValue: { consumeRateLimit: () => Promise.resolve(0) },
+        },
         { provide: WorkflowDiagnosticsService, useValue: {} },
         {
           provide: AiService,
