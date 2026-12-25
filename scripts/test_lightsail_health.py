@@ -12,6 +12,16 @@ class TestHealth(unittest.TestCase):
         self.states = dict.fromkeys(monitor['SERVICES'], 'healthy')
         self.states['worker'] = 'running'
 
+    def test_docker_status(self):
+        rows = """ewap-local-api-1 running Up 2 hours (unhealthy)
+ewap-local-worker-1 running Up 1 day
+ewap-local-web-1 running Up 5 seconds (health: starting)
+ewap-local-redis-1 running Up 3 days (healthy)
+ewap-local-rabbitmq-1 exited Exited (137) 10 minutes ago"""
+        self.assertEqual(monitor['container_states'](rows), dict(
+            api='unhealthy', worker='running', web='health: starting',
+            redis='healthy', rabbitmq='exited'))
+
     def test_normal(self):
         self.assertEqual(alerts(self.metrics, self.states), [])
 

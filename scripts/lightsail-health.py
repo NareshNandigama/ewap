@@ -26,6 +26,19 @@ def cpu():
     return sum(ticks), ticks[3] + ticks[4]
 
 
+def container_states(rows):
+    states = {}
+    for row in rows.splitlines():
+        name, status, *detail = row.split(maxsplit=2)
+        if status == 'running' and detail:
+            for health in ('healthy', 'unhealthy', 'health: starting'):
+                if detail[0].endswith(f'({health})'):
+                    status = health
+                    break
+        states[name.removeprefix('ewap-local-').removesuffix('-1')] = status
+    return states
+
+
 def main():
     total, idle = cpu()
     time.sleep(5)
@@ -39,12 +52,8 @@ def main():
                    disk_pct=round(100 * disk.used / disk.total))
     rows = subprocess.check_output([
         'docker', 'ps', '-a', '--filter', 'label=com.docker.compose.project=ewap-local',
-        '--format', '{{.Names}} {{.State}} {{.HealthStatus}}'], text=True, timeout=15)
-    states = {}
-    for row in rows.splitlines():
-        name, status, *health = row.split()
-        states[name.removeprefix('ewap-local-').removesuffix('-1')] = (
-            health[0] if status == 'running' and health else status)
+        '--format', '{{.Names}} {{.State}} {{.Status}}'], text=True, timeout=15)
+    states = container_states(rows)
     problems = alerts(metrics, states)
     print(json.dumps(dict(metrics=metrics, services=states, alerts=problems)), flush=True)
     return int(bool(problems))
