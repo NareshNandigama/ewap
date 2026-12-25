@@ -52,13 +52,15 @@ async def evaluate(cases, provider="mock", settings=None, input_price=None, outp
             row.update({"passed": False, "status": "unavailable", "failureReason": "evaluation_error"})
         row["elapsedMs"] = round((time.perf_counter() - start) * 1000, 3)
         rows.append(row)
+        if provider == "openai" and row["status"] == "unavailable":
+            break
     timings = sorted(row["elapsedMs"] for row in rows)
     summary = {"usageComplete": all(r["status"] != "unavailable" for r in rows), "bySplit": {split: {"passed": sum(r["passed"] for r in rows if r["split"] == split),
                 "total": sum(r["split"] == split for r in rows)} for split in {r["split"] for r in rows}},
                "latencyMs": {"p50": statistics.median(timings), "p95": timings[max(0, math.ceil(len(timings) * .95) - 1)]},
                "inputTokens": sum(r.get("inputTokens", 0) for r in rows), "outputTokens": sum(r.get("outputTokens", 0) for r in rows)}
     return {"summary": summary, "provider": provider, "scope": "Contract evaluation with scripted outputs; not model quality" if provider == "mock" else "Live provider evaluation; successful-call usage, estimated cost excludes failed/retried calls",
-            "cases": rows, "passed": sum(row["passed"] for row in rows), "total": len(rows)}
+            "planned": len(cases), "completed": len(rows) == len(cases), "cases": rows, "passed": sum(row["passed"] for row in rows), "total": len(rows)}
 
 
 def main():

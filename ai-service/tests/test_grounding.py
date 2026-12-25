@@ -88,3 +88,18 @@ def test_empty_evidence_skips_provider_and_usage():
     report = asyncio.run(engine.run(make_request(CASES[1])))
     assert report.grounding.status == 'insufficient_evidence'
     assert report.usage is None
+
+
+def test_live_evaluation_stops_after_provider_rejection(monkeypatch):
+    from ewap_ai.model_diagnostics import ModelFailure
+
+    async def rejected(self, request):
+        raise ModelFailure('provider_http_429')
+
+    monkeypatch.setattr(ModelDiagnostics, 'run', rejected)
+    result = asyncio.run(evaluate(CASES[:2], provider='openai'))
+    assert result['planned'] == 2
+    assert result['total'] == 1
+    assert not result['completed']
+    assert not result['summary']['usageComplete']
+    assert result['cases'][0]['failureReason'] == 'provider_http_429'

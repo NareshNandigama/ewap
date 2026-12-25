@@ -77,3 +77,9 @@ with 148 input and 97 output tokens. The three-agent request was unavailable
 at the 35-second deadline. The runner stopped there, so development coverage
 is partial and the held-out run is pending. This highlights a reliability
 difference to investigate before drawing an architecture conclusion.
+
+On December 25, a repeat of the timeout fixture passed the single-call
+citation checks in 20.995 seconds (148 input and 97 output tokens).
+Gemini returned HTTP 503 during the three-agent strategy after 1.013 seconds.
+The run stopped. The provider failure leaves answer quality for that request
+unknown.

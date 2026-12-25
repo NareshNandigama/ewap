@@ -176,3 +176,7 @@ and real-corpus retrieval, semantic relevance, injection, latency, and cost limi
 are reviewed. The current small fixtures and extractive validator do not establish
 production quality, comprehensive redaction, billing accuracy, or complete
 observability. The remaining acceptance gate is explicitly tracked in the roadmap.
+
+The live evaluator stops at the first unavailable result. Check `planned`
+against `total` (attempted cases) and inspect `completed` before interpreting
+the pass count. A completed run can still contain failed expectations.

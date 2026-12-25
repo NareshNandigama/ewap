@@ -333,6 +333,11 @@ An isolated Python Docker setup and live NestJS-to-Python verification command
 are documented in the service README. The complete isolated local stack is
 available through [full-stack Compose](docs/local-stack.md).
 
+For a walkthrough, follow the [incident demo](docs/incident-demo.md) and
+[interview guide](docs/agentic-ai-interview-guide.md). The
+[agent benchmark](docs/agent-benchmark.md) records which comparisons ran
+against live models and which used scripted responses.
+
 ### Complete local stack
 
 ```sh

@@ -141,7 +141,7 @@ jobs:
   verified:
     name: EWAP CI passed
     if: always()
-    needs: [release-checks, javascript, python, compose]
+    needs: [restore-drill, release-checks, javascript, python, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
