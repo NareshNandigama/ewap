@@ -12,33 +12,42 @@ permissions:
 
 jobs:
   restore-drill:
+    name: PostgreSQL ${{ matrix.postgresql }} restore drill
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        postgresql: [pg16, pg17]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Restore synthetic EWAP data on PostgreSQL 16
+      - name: Restore synthetic EWAP data
         run: |
           docker run --rm --network none --user postgres \
             -v "$PWD/api/prisma/migrations:/repo/api/prisma/migrations:ro" \
             -v "$PWD/scripts/restore-drill.sh:/repo/scripts/restore-drill.sh:ro" \
-            --entrypoint bash pgvector/pgvector:pg16 /repo/scripts/restore-drill.sh
+            --entrypoint bash "pgvector/pgvector:${{ matrix.postgresql }}" /repo/scripts/restore-drill.sh
 
   release-checks:
     name: Lightsail release checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Test release manifest and public verification
         run: node --test scripts/*lightsail*.test.mjs
       - run: python3 scripts/test_lightsail_health.py
+      - name: Enforce workflow supply-chain policy
+        run: |
+          python3 scripts/test_workflow_policy.py
+          python3 -m unittest scripts/test_workflow_policy_test.py
 
   javascript:
     name: ${{ matrix.app }} tests and build
@@ -52,10 +61,10 @@ jobs:
       run:
         working-directory: ${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Enable Yarn Classic
@@ -91,10 +100,10 @@ jobs:
       run:
         working-directory: ai-service
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
@@ -113,10 +122,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Start isolated local stack

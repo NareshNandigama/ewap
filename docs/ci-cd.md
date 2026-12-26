@@ -18,11 +18,18 @@ Open **Actions → CI** on GitHub. CI runs on pull requests and pushes to
    registration, tenant boundaries, dispatch and worker execution, authenticated
    WebSockets, PostgreSQL TLS, deterministic diagnostics, and runbook search.
    It uses synthetic data and can run without cloud or model credentials.
-4. The Lightsail release checks reject mutable or incomplete image manifests and
-   exercise every public post-deployment check without contacting production.
+4. The Lightsail release checks reject mutable or incomplete image manifests,
+   exercise every public post-deployment check without contacting production,
+   and enforce immutable commit pins for third-party Actions.
+5. The disposable restore matrix applies every migration and restores synthetic
+   tenant/vector data on PostgreSQL/pgvector 16 and 17.
 
-The final **EWAP CI passed** job depends on all four groups, so a release-policy
+The final **EWAP CI passed** job depends on all five groups, so a release-policy
 regression cannot be hidden by otherwise successful application jobs.
+
+Dependabot proposes weekly GitHub Actions pin updates as reviewable pull
+requests. Keep the human-readable major version comments beside each SHA, but
+never replace an immutable pin with a tag in executable workflow configuration.
 
 To learn the pipeline, open a small pull request, inspect the individual job
 logs, and follow a change from a failing check to a passing run. Configure
@@ -38,7 +45,9 @@ GitHub's repository token
 only needs package write access in the publishing jobs. Each image gets a
 commit tag, and the workflow summary and **deployment-images** artifact
 contain immutable SHA-256 image references for the web, API, worker, Python,
-and Prisma migration images.
+and Prisma migration images. BuildKit also attaches an SBOM and maximum-mode
+provenance to every pushed image. The workflow policy test prevents either
+attestation flag from being removed accidentally.
 
 If the browser should receive live workflow updates, set the repository
 Actions variable `NEXT_PUBLIC_WEBSOCKET_URL` to the browser-reachable
@@ -68,7 +77,8 @@ for image pulls. It removes the temporary Docker login after each run.
 On the default branch, manually dispatch **Publish deployment images** with
 **Deploy the published release to AWS Lightsail** selected. The rollout waits
 for the Compose migration and health checks, then runs the full-stack smoke
-test and checks the public résumé link and demo sign-in. After a successful
+test and checks the public résumé link, demo sign-in, and authenticated
+non-empty workflow/run data. After a successful
 manual run, set repository variable `EWAP_LIGHTSAIL_AUTO_DEPLOY=true` to deploy
 successful `main` builds automatically.
 
@@ -134,7 +144,7 @@ settings and environment approval rules before relying on unattended alerts.
 
 Run `bash scripts/restore-drill.sh` as a non-root user with PostgreSQL server
 and client tools on PATH and pgvector installed. CI runs the same drill
-in a network-isolated PostgreSQL 16 container. It builds a temporary cluster
+in network-isolated PostgreSQL 16 and 17 containers. It builds a temporary cluster
 with a private Unix socket, applies the SQL migrations, dumps synthetic
 runbook data and restores the archive into another empty database. The
 checks cover the tenant foreign key and vector contents. The cluster and
