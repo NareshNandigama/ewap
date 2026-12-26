@@ -22,6 +22,12 @@ def violations(workflows: Path = WORKFLOWS) -> list[str]:
             action, separator, version = reference.rpartition("@")
             if not separator or not action or not COMMIT.fullmatch(version):
                 failures.append(f"{workflow.name}: mutable action reference {reference}")
+    publisher = workflows / "publish-images.yml"
+    if publisher.exists():
+        text = publisher.read_text()
+        for flag in ("--sbom=true", "--provenance=mode=max"):
+            if flag not in text:
+                failures.append(f"publish-images.yml: missing build attestation flag {flag}")
     return failures
 
 

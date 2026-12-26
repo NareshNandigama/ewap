@@ -45,7 +45,9 @@ GitHub's repository token
 only needs package write access in the publishing jobs. Each image gets a
 commit tag, and the workflow summary and **deployment-images** artifact
 contain immutable SHA-256 image references for the web, API, worker, Python,
-and Prisma migration images.
+and Prisma migration images. BuildKit also attaches an SBOM and maximum-mode
+provenance to every pushed image. The workflow policy test prevents either
+attestation flag from being removed accidentally.
 
 If the browser should receive live workflow updates, set the repository
 Actions variable `NEXT_PUBLIC_WEBSOCKET_URL` to the browser-reachable
@@ -75,7 +77,8 @@ for image pulls. It removes the temporary Docker login after each run.
 On the default branch, manually dispatch **Publish deployment images** with
 **Deploy the published release to AWS Lightsail** selected. The rollout waits
 for the Compose migration and health checks, then runs the full-stack smoke
-test and checks the public résumé link and demo sign-in. After a successful
+test and checks the public résumé link, demo sign-in, and authenticated
+non-empty workflow/run data. After a successful
 manual run, set repository variable `EWAP_LIGHTSAIL_AUTO_DEPLOY=true` to deploy
 successful `main` builds automatically.
 

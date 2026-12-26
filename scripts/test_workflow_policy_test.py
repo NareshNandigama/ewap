@@ -30,6 +30,19 @@ class WorkflowPolicyTest(unittest.TestCase):
             self.scan("on:\n  pull_request_target:\n"),
         )
 
+    def test_requires_release_image_attestations(self):
+        with TemporaryDirectory() as directory:
+            Path(directory, "publish-images.yml").write_text(
+                "run: docker buildx build --sbom=true .\n"
+            )
+            self.assertEqual(
+                [
+                    "publish-images.yml: missing build attestation flag "
+                    "--provenance=mode=max"
+                ],
+                violations(Path(directory)),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
