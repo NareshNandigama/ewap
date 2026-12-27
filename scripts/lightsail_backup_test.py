@@ -1,0 +1,60 @@
+from datetime import datetime, timezone
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from scripts.lightsail_backup import create_backup
+
+
+class LightsailBackupTest(unittest.TestCase):
+    def test_validates_checksums_and_retains_three_archives(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "release"
+            release.mkdir()
+            backups = root / "backups"
+            backups.mkdir()
+            for day in range(1, 4):
+                old = backups / f"ewap-2026010{day}T000000Z.dump"
+                old.write_bytes(b"old")
+                old.with_suffix(".dump.sha256").write_text("old")
+
+            def command(args, **kwargs):
+                if "pg_dump" in args:
+                    kwargs["stdout"].write(b"archive")
+                elif "pg_restore" in args:
+                    self.assertEqual(kwargs["stdin"].read(), b"archive")
+
+            with patch("scripts.lightsail_backup.subprocess.run", side_effect=command):
+                result = create_backup(
+                    root, release, datetime(2026, 1, 4, tzinfo=timezone.utc)
+                )
+            self.assertEqual(result.read_bytes(), b"archive")
+            self.assertEqual(result.stat().st_mode & 0o777, 0o600)
+            checksum = result.with_suffix(".dump.sha256").read_text()
+            self.assertEqual(checksum, f"{hashlib.sha256(b'archive').hexdigest()}  {result.name}\n")
+            self.assertEqual(len(list(backups.glob("*.dump"))), 3)
+
+    def test_removes_partial_archive_when_validation_fails(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "release"
+            release.mkdir()
+
+            def command(args, **kwargs):
+                if "pg_dump" in args:
+                    kwargs["stdout"].write(b"archive")
+                else:
+                    raise subprocess.CalledProcessError(1, args)
+
+            with patch("scripts.lightsail_backup.subprocess.run", side_effect=command):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    create_backup(root, release)
+            self.assertEqual(list((root / "backups").iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -71,6 +71,13 @@ jobs:
             --metadata-file "$RUNNER_TEMP/image-metadata.json" \
             "${options[@]}" "$BUILD_CONTEXT"
           digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/image-metadata.json")
+          reference="$repository@$digest"
+          docker buildx imagetools inspect "$reference" \
+            --format '{{ json .SBOM.SPDX }}' > "$RUNNER_TEMP/$IMAGE-sbom.json"
+          docker buildx imagetools inspect "$reference" \
+            --format '{{ json .Provenance.SLSA }}' > "$RUNNER_TEMP/$IMAGE-provenance.json"
+          python3 scripts/verify_image_attestations.py \
+            "$RUNNER_TEMP/$IMAGE-sbom.json" "$RUNNER_TEMP/$IMAGE-provenance.json"
           jq -n --arg name "$IMAGE" --arg ref "$repository@$digest" \
             '{name: $name, ref: $ref}' > "$RUNNER_TEMP/$IMAGE.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -124,7 +131,7 @@ jobs:
             -f scripts/lightsail-compose-override.jq deployment-images.json > compose.release.json
           release=$("${ssh_cmd[@]}" 'mkdir -p /home/ubuntu/ewap/releases && mktemp -d /home/ubuntu/ewap/releases/release.XXXXXXXX')
           [[ "$release" =~ ^/home/ubuntu/ewap/releases/release\.[0-9A-Za-z]{8}$ ]]
-          tar -cf - compose.local.yml compose.release.json docker/local scripts/deploy-lightsail.sh scripts/local-smoke.mjs scripts/lightsail-health.py scripts/install-lightsail-health.sh |
+          tar -cf - compose.local.yml compose.release.json docker/local scripts/deploy-lightsail.sh scripts/local-smoke.mjs scripts/lightsail-health.py scripts/install-lightsail-health.sh scripts/lightsail_backup.py |
             "${ssh_cmd[@]}" "tar -xf - -C $release"
           [[ "$GITHUB_ACTOR" =~ ^[0-9A-Za-z_-]+(\[bot\])?$ ]]
           printf '%s\n' "$GHCR_TOKEN" |
@@ -146,7 +153,7 @@ jobs:
         run: |
           jq -se --arg commit "$GITHUB_SHA" '
             select((map(.name) | sort) == ["ai-service", "api", "migrate", "web", "worker"])
-            | {commit: $commit, images: (map({key: .name, value: .ref}) | from_entries)}
+            | {commit: $commit, attestations: ["sbom", "slsa-provenance"], images: (map({key: .name, value: .ref}) | from_entries)}
           ' images/*.json > deployment-images.json
           {
             echo '## Deployment image references'

@@ -25,9 +25,9 @@ def violations(workflows: Path = WORKFLOWS) -> list[str]:
     publisher = workflows / "publish-images.yml"
     if publisher.exists():
         text = publisher.read_text()
-        for flag in ("--sbom=true", "--provenance=mode=max"):
-            if flag not in text:
-                failures.append(f"publish-images.yml: missing build attestation flag {flag}")
+        for marker in ("--sbom=true", "--provenance=mode=max", "verify_image_attestations.py"):
+            if marker not in text:
+                failures.append(f"publish-images.yml: missing build attestation requirement {marker}")
     return failures
 
 

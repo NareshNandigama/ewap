@@ -47,7 +47,10 @@ commit tag, and the workflow summary and **deployment-images** artifact
 contain immutable SHA-256 image references for the web, API, worker, Python,
 and Prisma migration images. BuildKit also attaches an SBOM and maximum-mode
 provenance to every pushed image. The workflow policy test prevents either
-attestation flag from being removed accidentally.
+attestation flag or verification step from being removed accidentally. Before
+an image is admitted to the release manifest, the publishing job reads its
+registry-attached SPDX SBOM and SLSA provenance and validates their required
+document structure. The manifest records the two verified attestation types.
 
 If the browser should receive live workflow updates, set the repository
 Actions variable `NEXT_PUBLIC_WEBSOCKET_URL` to the browser-reachable
@@ -85,6 +88,12 @@ successful `main` builds automatically.
 The host retains release files and image digests under
 `/home/ubuntu/ewap/releases`. The `active-release` and `previous-release`
 symlinks identify the last two host-verified releases once two have run.
+Before pulling images or running migrations, deployment creates a mode-0600
+custom-format PostgreSQL archive in `/home/ubuntu/ewap/backups`, verifies that
+`pg_restore` can read its catalog, and writes a SHA-256 checksum. It retains the
+three newest archives. Failure to create or validate the archive stops the
+rollout before migration. These same-host archives are a short rollback aid;
+they are not encrypted off-site backups or point-in-time recovery.
 The production override applies `unless-stopped` to every long-running service;
 the one-shot TLS setup and migration services remain exempt. Docker daemon or
 host restarts therefore recover the active stack, while an intentional

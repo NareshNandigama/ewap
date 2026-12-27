@@ -37,8 +37,10 @@ class WorkflowPolicyTest(unittest.TestCase):
             )
             self.assertEqual(
                 [
-                    "publish-images.yml: missing build attestation flag "
-                    "--provenance=mode=max"
+                    "publish-images.yml: missing build attestation requirement "
+                    "--provenance=mode=max",
+                    "publish-images.yml: missing build attestation requirement "
+                    "verify_image_attestations.py",
                 ],
                 violations(Path(directory)),
             )

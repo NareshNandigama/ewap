@@ -738,9 +738,21 @@ The Lightsail demo recovered from memory exhaustion. Host monitoring runs
 every five minutes. The [release instructions](ci-cd.md) cover the separate
 GitHub checks, restart policies and disposable restore drill. Recurring
 descriptor growth remains a risk. The drill passed on PostgreSQL 16 and 17
-with synthetic data. Production backups are outside the current demo scope.
+with synthetic data. Off-site and point-in-time production backups remain
+outside the current demo scope.
 
 The local Compose smoke passed all 12 checks using cached images. The
 offline Python grounding suite passed all 12 fixtures. See the
 [benchmark record](agent-benchmark.md) for the separate Gemini live results.
 Real-provider acceptance remains open.
+
+## December 27 release safeguards
+
+Release publication now rejects images whose registry-attached SPDX SBOM or
+SLSA provenance cannot be read and structurally validated. Lightsail rollout
+also fails closed before migration unless it can create a private, checksummed
+PostgreSQL archive with a readable restore catalog. Unit tests cover independent
+attestation failures, backup validation failure cleanup, file permissions,
+checksums, and three-archive retention. Actual registry verification and the
+first host backup remain pending an approved merge and rollout. Same-host
+retention does not complete the off-site/PITR roadmap item.
