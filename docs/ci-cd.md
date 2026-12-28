@@ -76,6 +76,11 @@ environment as production access. The host must already have the live
 `/home/ubuntu/ewap/.env.stack-local` and Compose project. The rollout reuses the
 same volumes and sends the workflow's short-lived registry token over SSH
 for image pulls. It removes the temporary Docker login after each run.
+Before it accepts the registry token or invokes Docker, the host preflight
+rejects a symlinked runtime environment, group/other-readable permissions,
+missing or duplicate required keys, secrets shorter than 32 characters, and a
+public origin that is not a path-free HTTPS origin. Validation reports key names
+and policy failures only; it never prints secret values.
 
 On the default branch, manually dispatch **Publish deployment images** with
 **Deploy the published release to AWS Lightsail** selected. The rollout waits

@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import logging
@@ -8,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from ewap_ai.main import create_app
-from ewap_ai.evaluate import evaluate, make_request
+from ewap_ai.evaluate import evaluate, make_request, positive_int
 from ewap_ai.model_diagnostics import ModelDiagnostics, ModelSettings
 from ewap_ai.grounding import supported
 from ewap_ai.schemas import DiagnosticRequest
@@ -103,3 +104,14 @@ def test_live_evaluation_stops_after_provider_rejection(monkeypatch):
     assert not result['completed']
     assert not result['summary']['usageComplete']
     assert result['cases'][0]['failureReason'] == 'provider_http_429'
+
+
+@pytest.mark.parametrize('value, expected', [('1', 1), ('6', 6)])
+def test_positive_live_evaluation_case_bound(value, expected):
+    assert positive_int(value) == expected
+
+
+@pytest.mark.parametrize('value', ['0', '-1', 'all', '1.5'])
+def test_rejects_unbounded_or_invalid_live_case_limits(value):
+    with pytest.raises(argparse.ArgumentTypeError, match='positive integer'):
+        positive_int(value)

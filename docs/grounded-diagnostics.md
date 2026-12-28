@@ -156,13 +156,17 @@ export AI_MODEL_DEADLINE_SECONDS=25
 # OPENAI_API_KEY must already be exported.
 ai-service/.venv/bin/python -m ewap_ai.evaluate \
   --cases ai-service/evaluations/grounding-cases.json --split development \
-  --provider openai --output /tmp/grounding-development-live.json
+  --provider openai --max-cases 6 \
+  --output /tmp/grounding-development-live.json
 ai-service/.venv/bin/python -m ewap_ai.evaluate \
   --cases ai-service/evaluations/grounding-cases.json --split heldout \
-  --provider openai --output /tmp/grounding-heldout-live.json
+  --provider openai --max-cases 6 \
+  --output /tmp/grounding-heldout-live.json
 ```
 
-Live commands can incur provider charges. The configured graph retains its
+Live commands can incur provider charges and therefore require an explicit
+positive `--max-cases` bound; the report records the available case count and
+selected limit. The configured graph retains its
 input/output/deadline/concurrency bounds. Results contain only case IDs, split,
 category, outcome, sanitized failure reason, latency, and successful-call token
 usage, not prompts, credentials, or model text. For a cost estimate, supply both

@@ -756,3 +756,16 @@ attestation failures, backup validation failure cleanup, file permissions,
 checksums, and three-archive retention. Actual registry verification and the
 first host backup remain pending an approved merge and rollout. Same-host
 retention does not complete the off-site/PITR roadmap item.
+
+## December 28 bounded live evaluation and secret preflight
+
+Paid-provider evaluation now requires an explicit positive `--max-cases` value
+after split selection. The output records the number of available cases and the
+selected limit, so a smoke run cannot be mistaken for full split coverage. This
+does not resolve provider availability or constitute a live acceptance result.
+
+Lightsail deployment now validates the runtime environment before reading the
+registry token or invoking Docker. It rejects symlinks, group/other access,
+missing or duplicate required keys, short secrets, and unsafe public origins
+without logging secret values. Unit tests cover successful and independent
+failure paths. The first host preflight remains pending an approved rollout.

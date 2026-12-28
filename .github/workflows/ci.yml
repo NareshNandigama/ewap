@@ -50,6 +50,7 @@ jobs:
           python3 -m unittest scripts/test_workflow_policy_test.py
           python3 -m unittest scripts/verify_image_attestations_test.py
           python3 -m unittest scripts/lightsail_backup_test.py
+          python3 -m unittest scripts/lightsail_runtime_preflight_test.py
 
   javascript:
     name: ${{ matrix.app }} tests and build

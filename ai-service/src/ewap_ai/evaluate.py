@@ -13,6 +13,16 @@ from .model_diagnostics import ModelDiagnostics, ModelSettings, ModelFailure
 from .schemas import DiagnosticRequest
 
 
+def positive_int(value):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError("must be a positive integer") from error
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
 def make_request(case):
     passages = []
     for index, text in enumerate(case["sources"]):
@@ -69,6 +79,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--split", choices=["development", "heldout", "all"], default="heldout")
     parser.add_argument("--provider", choices=["mock", "openai"], default="mock")
+    parser.add_argument("--max-cases", type=positive_int,
+                        help="Maximum selected cases; required for paid live evaluation")
     parser.add_argument("--input-usd-per-million", type=float)
     parser.add_argument("--output-usd-per-million", type=float)
     args = parser.parse_args()
@@ -80,12 +92,18 @@ def main():
     cases = [c for c in cases if args.split == "all" or c["split"] == args.split]
     if not cases:
         parser.error("No evaluation cases selected")
+    available_cases = len(cases)
+    if args.provider == "openai" and args.max_cases is None:
+        parser.error("Live evaluation requires an explicit positive --max-cases cost bound")
+    if args.max_cases is not None:
+        cases = cases[:args.max_cases]
     settings = None
     if args.provider == "openai":
         settings = ModelSettings.from_env()
         if settings.mode != "llm":
             parser.error("Live evaluation requires AI_ANALYSIS_MODE=llm, AI_MODEL, and OPENAI_API_KEY; it can incur costs")
     result = asyncio.run(evaluate(cases, args.provider, settings, args.input_usd_per_million, args.output_usd_per_million))
+    result["selection"] = {"available": available_cases, "limit": args.max_cases}
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["passed"] == result["total"] else 1)
 
