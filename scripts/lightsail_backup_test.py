@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts.lightsail_backup import create_backup
+from scripts.lightsail_backup import create_backup, verify_checksum
 
 
 class LightsailBackupTest(unittest.TestCase):
@@ -54,6 +54,16 @@ class LightsailBackupTest(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     create_backup(root, release)
             self.assertEqual(list((root / "backups").iterdir()), [])
+
+    def test_rejects_tampered_archive_checksum(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory, "ewap.dump")
+            checksum = archive.with_suffix(".dump.sha256")
+            archive.write_bytes(b"original")
+            checksum.write_text(f"{hashlib.sha256(b'original').hexdigest()}  {archive.name}\n")
+            archive.write_bytes(b"tampered")
+            with self.assertRaisesRegex(RuntimeError, "checksum verification failed"):
+                verify_checksum(archive, checksum)
 
 
 if __name__ == "__main__":

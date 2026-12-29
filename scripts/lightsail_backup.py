@@ -9,6 +9,20 @@ import subprocess
 import sys
 
 
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as archive:
+        for block in iter(lambda: archive.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def verify_checksum(path: Path, checksum: Path) -> None:
+    expected = checksum.read_text().strip().split()
+    if len(expected) != 2 or expected[1] != path.name or expected[0] != sha256(path):
+        raise RuntimeError("backup checksum verification failed")
+
+
 def create_backup(install_root: Path, release: Path, now: datetime | None = None) -> Path:
     backups = install_root / "backups"
     backups.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -39,14 +53,11 @@ def create_backup(install_root: Path, release: Path, now: datetime | None = None
             )
         temporary.replace(final)
         published = True
-        digest_hash = hashlib.sha256()
-        with final.open("rb") as archive:
-            for block in iter(lambda: archive.read(1024 * 1024), b""):
-                digest_hash.update(block)
-        digest = digest_hash.hexdigest()
+        digest = sha256(final)
         checksum = final.with_suffix(".dump.sha256")
         checksum.write_text(f"{digest}  {final.name}\n")
         os.chmod(checksum, 0o600)
+        verify_checksum(final, checksum)
     except Exception:
         temporary.unlink(missing_ok=True)
         if published:

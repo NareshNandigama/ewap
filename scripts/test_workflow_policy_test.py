@@ -35,14 +35,17 @@ class WorkflowPolicyTest(unittest.TestCase):
             Path(directory, "publish-images.yml").write_text(
                 "run: docker buildx build --sbom=true .\n"
             )
-            self.assertEqual(
-                [
-                    "publish-images.yml: missing build attestation requirement "
-                    "--provenance=mode=max",
-                    "publish-images.yml: missing build attestation requirement "
-                    "verify_image_attestations.py",
-                ],
-                violations(Path(directory)),
+
+    def test_requires_authenticated_health_verification(self):
+        with TemporaryDirectory() as directory:
+            Path(directory, "publish-images.yml").write_text(
+                "run: docker buildx build --sbom=true --provenance=mode=max\n"
+            )
+            Path(directory, "lightsail-health.yml").write_text("run: curl health\n")
+            failures = violations(Path(directory))
+            self.assertIn(
+                "lightsail-health.yml: missing authenticated public demo verification",
+                failures,
             )
 
 

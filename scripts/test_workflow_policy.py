@@ -28,6 +28,9 @@ def violations(workflows: Path = WORKFLOWS) -> list[str]:
         for marker in ("--sbom=true", "--provenance=mode=max", "verify_image_attestations.py"):
             if marker not in text:
                 failures.append(f"publish-images.yml: missing build attestation requirement {marker}")
+    health = workflows / "lightsail-health.yml"
+    if health.exists() and "verify-lightsail-release.mjs" not in health.read_text():
+        failures.append("lightsail-health.yml: missing authenticated public demo verification")
     return failures
 
 

@@ -769,3 +769,9 @@ registry token or invoking Docker. It rejects symlinks, group/other access,
 missing or duplicate required keys, short secrets, and unsafe public origins
 without logging secret values. Unit tests cover successful and independent
 failure paths. The first host preflight remains pending an approved rollout.
+
+Scheduled Lightsail health now reuses the authenticated public release verifier,
+so readiness alone cannot mask a broken demo login or empty demo dataset. The
+backup helper re-reads its checksum sidecar before migration and rejects a
+tampered archive. Both safeguards are locally tested; the scheduled host job
+remains unexecuted here because production access is intentionally out of scope.

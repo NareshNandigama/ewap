@@ -150,7 +150,8 @@ If file counts rise, inspect containerd shim descriptor counts and map
 the shim IDs to containers before restarting the affected service.
 
 After merging to the default branch, Lightsail health checks the public
-API and runs the host monitor via the deployment SSH account twice an hour.
+API, authenticates the demo, verifies non-empty workflow/run data, and runs the
+host monitor via the deployment SSH account twice an hour.
 Failures use GitHub Actions notifications. Verify repository notification
 settings and environment approval rules before relying on unattended alerts.
 
@@ -163,3 +164,7 @@ with a private Unix socket, applies the SQL migrations, dumps synthetic
 runbook data and restores the archive into another empty database. The
 checks cover the tenant foreign key and vector contents. The cluster and
 dump are removed on exit. This drill neither reads nor protects live data.
+
+The pre-migration backup also re-reads its SHA-256 sidecar before the rollout
+continues. A modified archive or mismatched filename fails closed; the backup
+and sidecar are removed if validation fails.
