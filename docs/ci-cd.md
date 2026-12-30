@@ -152,7 +152,8 @@ the shim IDs to containers before restarting the affected service.
 After merging to the default branch, Lightsail health checks the public
 API, authenticates the demo, verifies non-empty workflow/run data, and runs the
 host monitor via the deployment SSH account twice an hour.
-Failures use GitHub Actions notifications. Verify repository notification
+The workflow has explicit read-only checkout permission and serializes scheduled
+checks so a slow run cannot overlap the next probe. Failures use GitHub Actions notifications. Verify repository notification
 settings and environment approval rules before relying on unattended alerts.
 
 ### Disposable database restore drill

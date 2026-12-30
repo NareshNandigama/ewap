@@ -98,7 +98,7 @@ def test_live_evaluation_stops_after_provider_rejection(monkeypatch):
         raise ModelFailure('provider_http_429')
 
     monkeypatch.setattr(ModelDiagnostics, 'run', rejected)
-    result = asyncio.run(evaluate(CASES[:2], provider='openai'))
+    result = asyncio.run(evaluate(CASES[:2], provider='openai', max_cases=2))
     assert result['planned'] == 2
     assert result['total'] == 1
     assert not result['completed']
@@ -115,3 +115,8 @@ def test_positive_live_evaluation_case_bound(value, expected):
 def test_rejects_unbounded_or_invalid_live_case_limits(value):
     with pytest.raises(argparse.ArgumentTypeError, match='positive integer'):
         positive_int(value)
+
+
+def test_evaluator_rejects_unbounded_live_calls():
+    with pytest.raises(ValueError, match='max_cases'):
+        asyncio.run(evaluate(CASES[:1], provider='openai'))

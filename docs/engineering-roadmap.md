@@ -775,3 +775,8 @@ so readiness alone cannot mask a broken demo login or empty demo dataset. The
 backup helper re-reads its checksum sidecar before migration and rejects a
 tampered archive. Both safeguards are locally tested; the scheduled host job
 remains unexecuted here because production access is intentionally out of scope.
+
+The live-evaluation bound is now enforced inside `evaluate()` as well as the
+command-line parser, preventing programmatic callers from accidentally starting
+an unbounded paid run. The scheduled health workflow has explicit read-only
+checkout permission and a concurrency group to avoid overlapping probes.

@@ -29,8 +29,14 @@ def violations(workflows: Path = WORKFLOWS) -> list[str]:
             if marker not in text:
                 failures.append(f"publish-images.yml: missing build attestation requirement {marker}")
     health = workflows / "lightsail-health.yml"
-    if health.exists() and "verify-lightsail-release.mjs" not in health.read_text():
-        failures.append("lightsail-health.yml: missing authenticated public demo verification")
+    if health.exists():
+        health_text = health.read_text()
+        if "verify-lightsail-release.mjs" not in health_text:
+            failures.append("lightsail-health.yml: missing authenticated public demo verification")
+        if "contents: read" not in health_text:
+            failures.append("lightsail-health.yml: checkout permission is not explicit")
+        if "group: lightsail-health" not in health_text:
+            failures.append("lightsail-health.yml: scheduled runs lack concurrency protection")
     return failures
 
 

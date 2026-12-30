@@ -35,7 +35,12 @@ def make_request(case):
         "grounding": {"mode": "keyword", "passages": passages}})
 
 
-async def evaluate(cases, provider="mock", settings=None, input_price=None, output_price=None):
+async def evaluate(cases, provider="mock", settings=None, input_price=None,
+                   output_price=None, max_cases=None):
+    if provider == "openai" and (not isinstance(max_cases, int) or max_cases < 1):
+        raise ValueError("Live evaluation requires an explicit positive max_cases cost bound")
+    if max_cases is not None:
+        cases = cases[:max_cases]
     rows = []
     for case in cases:
         def handler(_request):
@@ -102,7 +107,7 @@ def main():
         settings = ModelSettings.from_env()
         if settings.mode != "llm":
             parser.error("Live evaluation requires AI_ANALYSIS_MODE=llm, AI_MODEL, and OPENAI_API_KEY; it can incur costs")
-    result = asyncio.run(evaluate(cases, args.provider, settings, args.input_usd_per_million, args.output_usd_per_million))
+    result = asyncio.run(evaluate(cases, args.provider, settings, args.input_usd_per_million, args.output_usd_per_million, args.max_cases))
     result["selection"] = {"available": available_cases, "limit": args.max_cases}
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["passed"] == result["total"] else 1)
