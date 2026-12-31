@@ -99,6 +99,9 @@ custom-format PostgreSQL archive in `/home/ubuntu/ewap/backups`, verifies that
 three newest archives. Failure to create or validate the archive stops the
 rollout before migration. These same-host archives are a short rollback aid;
 they are not encrypted off-site backups or point-in-time recovery.
+The deployment manifest is also rejected unless it records both verified
+`sbom` and `slsa-provenance` attestations; old or hand-edited manifests cannot
+be used for a rollout.
 The production override applies `unless-stopped` to every long-running service;
 the one-shot TLS setup and migration services remain exempt. Docker daemon or
 host restarts therefore recover the active stack, while an intentional

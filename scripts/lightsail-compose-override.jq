@@ -1,4 +1,5 @@
 select(.commit == $commit and
+  (.attestations | sort) == ["sbom", "slsa-provenance"] and
   (.images | keys) == ["ai-service", "api", "migrate", "web", "worker"])
 | .images | to_entries | map(
   . as $image

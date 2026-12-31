@@ -780,3 +780,8 @@ The live-evaluation bound is now enforced inside `evaluate()` as well as the
 command-line parser, preventing programmatic callers from accidentally starting
 an unbounded paid run. The scheduled health workflow has explicit read-only
 checkout permission and a concurrency group to avoid overlapping probes.
+
+Lightsail release composition now requires the manifest to record both verified
+SBOM and SLSA provenance types before accepting digest-pinned images. Regression
+tests reject missing or unexpected attestation sets, preventing stale manifests
+from bypassing the publication verification gate.
