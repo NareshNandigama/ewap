@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import logging
@@ -8,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from ewap_ai.main import create_app
-from ewap_ai.evaluate import evaluate, make_request
+from ewap_ai.evaluate import evaluate, make_request, positive_int
 from ewap_ai.model_diagnostics import ModelDiagnostics, ModelSettings
 from ewap_ai.grounding import supported
 from ewap_ai.schemas import DiagnosticRequest
@@ -97,9 +98,34 @@ def test_live_evaluation_stops_after_provider_rejection(monkeypatch):
         raise ModelFailure('provider_http_429')
 
     monkeypatch.setattr(ModelDiagnostics, 'run', rejected)
-    result = asyncio.run(evaluate(CASES[:2], provider='openai'))
+    result = asyncio.run(evaluate(CASES[:2], provider='openai', max_cases=2))
     assert result['planned'] == 2
     assert result['total'] == 1
     assert not result['completed']
     assert not result['summary']['usageComplete']
     assert result['cases'][0]['failureReason'] == 'provider_http_429'
+
+
+@pytest.mark.parametrize('value, expected', [('1', 1), ('6', 6)])
+def test_positive_live_evaluation_case_bound(value, expected):
+    assert positive_int(value) == expected
+
+
+@pytest.mark.parametrize('value', ['0', '-1', 'all', '1.5'])
+def test_rejects_unbounded_or_invalid_live_case_limits(value):
+    with pytest.raises(argparse.ArgumentTypeError, match='positive integer'):
+        positive_int(value)
+
+
+def test_evaluator_rejects_unbounded_live_calls():
+    with pytest.raises(ValueError, match='max_cases'):
+        asyncio.run(evaluate(CASES[:1], provider='openai'))
+
+
+def test_evaluator_stops_when_estimated_budget_is_exceeded():
+    result = asyncio.run(evaluate(
+        CASES[:2], input_price=1, output_price=1, max_estimated_usd=0.0001
+    ))
+    assert result['summary']['budgetExceeded']
+    assert result['cases'][0]['budgetExceeded']
+    assert not result['completed']

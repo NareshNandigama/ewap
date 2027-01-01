@@ -6,12 +6,24 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: lightsail-health
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: lightsail-production
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
       - name: Check public API and host resources
         env:
           LIGHTSAIL_HOST: ${{ vars.EWAP_LIGHTSAIL_HOST }}
@@ -30,5 +42,6 @@ jobs:
           ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes
             -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts"
             -i "$ssh_dir/key" "ubuntu@$LIGHTSAIL_HOST")
-          curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 12 -o /dev/null "$ORIGIN/api/v1/health/ready"
+          export EWAP_PUBLIC_ORIGIN="$ORIGIN"
+          node scripts/verify-lightsail-release.mjs
           "${ssh_cmd[@]}" 'sudo -n /usr/bin/python3 /usr/local/sbin/ewap-health'

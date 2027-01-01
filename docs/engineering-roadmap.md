@@ -738,9 +738,60 @@ The Lightsail demo recovered from memory exhaustion. Host monitoring runs
 every five minutes. The [release instructions](ci-cd.md) cover the separate
 GitHub checks, restart policies and disposable restore drill. Recurring
 descriptor growth remains a risk. The drill passed on PostgreSQL 16 and 17
-with synthetic data. Production backups are outside the current demo scope.
+with synthetic data. Off-site and point-in-time production backups remain
+outside the current demo scope.
 
 The local Compose smoke passed all 12 checks using cached images. The
 offline Python grounding suite passed all 12 fixtures. See the
 [benchmark record](agent-benchmark.md) for the separate Gemini live results.
 Real-provider acceptance remains open.
+
+## December 27 release safeguards
+
+Release publication now rejects images whose registry-attached SPDX SBOM or
+SLSA provenance cannot be read and structurally validated. Lightsail rollout
+also fails closed before migration unless it can create a private, checksummed
+PostgreSQL archive with a readable restore catalog. Unit tests cover independent
+attestation failures, backup validation failure cleanup, file permissions,
+checksums, and three-archive retention. Actual registry verification and the
+first host backup remain pending an approved merge and rollout. Same-host
+retention does not complete the off-site/PITR roadmap item.
+
+## December 28 bounded live evaluation and secret preflight
+
+Paid-provider evaluation now requires an explicit positive `--max-cases` value
+after split selection. The output records the number of available cases and the
+selected limit, so a smoke run cannot be mistaken for full split coverage. This
+does not resolve provider availability or constitute a live acceptance result.
+
+Lightsail deployment now validates the runtime environment before reading the
+registry token or invoking Docker. It rejects symlinks, group/other access,
+missing or duplicate required keys, short secrets, and unsafe public origins
+without logging secret values. Unit tests cover successful and independent
+failure paths. The first host preflight remains pending an approved rollout.
+
+Scheduled Lightsail health now reuses the authenticated public release verifier,
+so readiness alone cannot mask a broken demo login or empty demo dataset. The
+backup helper re-reads its checksum sidecar before migration and rejects a
+tampered archive. Both safeguards are locally tested; the scheduled host job
+remains unexecuted here because production access is intentionally out of scope.
+
+The live-evaluation bound is now enforced inside `evaluate()` as well as the
+command-line parser, preventing programmatic callers from accidentally starting
+an unbounded paid run. The scheduled health workflow has explicit read-only
+checkout permission and a concurrency group to avoid overlapping probes.
+
+Lightsail release composition now requires the manifest to record both verified
+SBOM and SLSA provenance types before accepting digest-pinned images. Regression
+tests reject missing or unexpected attestation sets, preventing stale manifests
+from bypassing the publication verification gate.
+
+The Lightsail backup helper now fails before `pg_dump` when the backup
+filesystem has less than 256 MiB available. This protects the migration gate
+from the previously observed host disk-exhaustion failure; the threshold is
+unit-tested without reading a real host filesystem.
+
+Live evaluation also supports an optional token-price `--max-estimated-usd`
+guard. It records `budgetExceeded` and stops before the next case after the
+running estimate crosses the configured amount. This is an estimate, not a
+provider billing guarantee.

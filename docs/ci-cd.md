@@ -18,11 +18,18 @@ Open **Actions → CI** on GitHub. CI runs on pull requests and pushes to
    registration, tenant boundaries, dispatch and worker execution, authenticated
    WebSockets, PostgreSQL TLS, deterministic diagnostics, and runbook search.
    It uses synthetic data and can run without cloud or model credentials.
-4. The Lightsail release checks reject mutable or incomplete image manifests and
-   exercise every public post-deployment check without contacting production.
+4. The Lightsail release checks reject mutable or incomplete image manifests,
+   exercise every public post-deployment check without contacting production,
+   and enforce immutable commit pins for third-party Actions.
+5. The disposable restore matrix applies every migration and restores synthetic
+   tenant/vector data on PostgreSQL/pgvector 16 and 17.
 
-The final **EWAP CI passed** job depends on all four groups, so a release-policy
+The final **EWAP CI passed** job depends on all five groups, so a release-policy
 regression cannot be hidden by otherwise successful application jobs.
+
+Dependabot proposes weekly GitHub Actions pin updates as reviewable pull
+requests. Keep the human-readable major version comments beside each SHA, but
+never replace an immutable pin with a tag in executable workflow configuration.
 
 To learn the pipeline, open a small pull request, inspect the individual job
 logs, and follow a change from a failing check to a passing run. Configure
@@ -38,7 +45,12 @@ GitHub's repository token
 only needs package write access in the publishing jobs. Each image gets a
 commit tag, and the workflow summary and **deployment-images** artifact
 contain immutable SHA-256 image references for the web, API, worker, Python,
-and Prisma migration images.
+and Prisma migration images. BuildKit also attaches an SBOM and maximum-mode
+provenance to every pushed image. The workflow policy test prevents either
+attestation flag or verification step from being removed accidentally. Before
+an image is admitted to the release manifest, the publishing job reads its
+registry-attached SPDX SBOM and SLSA provenance and validates their required
+document structure. The manifest records the two verified attestation types.
 
 If the browser should receive live workflow updates, set the repository
 Actions variable `NEXT_PUBLIC_WEBSOCKET_URL` to the browser-reachable
@@ -64,17 +76,34 @@ environment as production access. The host must already have the live
 `/home/ubuntu/ewap/.env.stack-local` and Compose project. The rollout reuses the
 same volumes and sends the workflow's short-lived registry token over SSH
 for image pulls. It removes the temporary Docker login after each run.
+Before it accepts the registry token or invokes Docker, the host preflight
+rejects a symlinked runtime environment, group/other-readable permissions,
+missing or duplicate required keys, secrets shorter than 32 characters, and a
+public origin that is not a path-free HTTPS origin. Validation reports key names
+and policy failures only; it never prints secret values.
 
 On the default branch, manually dispatch **Publish deployment images** with
 **Deploy the published release to AWS Lightsail** selected. The rollout waits
 for the Compose migration and health checks, then runs the full-stack smoke
-test and checks the public résumé link and demo sign-in. After a successful
+test and checks the public résumé link, demo sign-in, and authenticated
+non-empty workflow/run data. After a successful
 manual run, set repository variable `EWAP_LIGHTSAIL_AUTO_DEPLOY=true` to deploy
 successful `main` builds automatically.
 
 The host retains release files and image digests under
 `/home/ubuntu/ewap/releases`. The `active-release` and `previous-release`
 symlinks identify the last two host-verified releases once two have run.
+Before pulling images or running migrations, deployment creates a mode-0600
+custom-format PostgreSQL archive in `/home/ubuntu/ewap/backups`, verifies that
+`pg_restore` can read its catalog, and writes a SHA-256 checksum. It retains the
+three newest archives. Failure to create or validate the archive stops the
+rollout before migration. These same-host archives are a short rollback aid;
+they are not encrypted off-site backups or point-in-time recovery.
+The backup helper also requires at least 256 MiB free on the backup filesystem
+before starting `pg_dump`, avoiding a partial archive after host disk pressure.
+The deployment manifest is also rejected unless it records both verified
+`sbom` and `slsa-provenance` attestations; old or hand-edited manifests cannot
+be used for a rollout.
 The production override applies `unless-stopped` to every long-running service;
 the one-shot TLS setup and migration services remain exempt. Docker daemon or
 host restarts therefore recover the active stack, while an intentional
@@ -126,16 +155,22 @@ If file counts rise, inspect containerd shim descriptor counts and map
 the shim IDs to containers before restarting the affected service.
 
 After merging to the default branch, Lightsail health checks the public
-API and runs the host monitor via the deployment SSH account twice an hour.
-Failures use GitHub Actions notifications. Verify repository notification
+API, authenticates the demo, verifies non-empty workflow/run data, and runs the
+host monitor via the deployment SSH account twice an hour.
+The workflow has explicit read-only checkout permission and serializes scheduled
+checks so a slow run cannot overlap the next probe. Failures use GitHub Actions notifications. Verify repository notification
 settings and environment approval rules before relying on unattended alerts.
 
 ### Disposable database restore drill
 
 Run `bash scripts/restore-drill.sh` as a non-root user with PostgreSQL server
 and client tools on PATH and pgvector installed. CI runs the same drill
-in a network-isolated PostgreSQL 16 container. It builds a temporary cluster
+in network-isolated PostgreSQL 16 and 17 containers. It builds a temporary cluster
 with a private Unix socket, applies the SQL migrations, dumps synthetic
 runbook data and restores the archive into another empty database. The
 checks cover the tenant foreign key and vector contents. The cluster and
 dump are removed on exit. This drill neither reads nor protects live data.
+
+The pre-migration backup also re-reads its SHA-256 sidecar before the rollout
+continues. A modified archive or mismatched filename fails closed; the backup
+and sidecar are removed if validation fails.

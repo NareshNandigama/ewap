@@ -13,6 +13,7 @@ exec 9>"$install_root/.deploy.lock"
 flock -n 9
 test -f "$runtime_env"
 systemctl cat ewap-demo.service >/dev/null
+python3 "$release/scripts/lightsail_runtime_preflight.py" "$runtime_env"
 
 IFS= read -r registry_token
 export DOCKER_CONFIG
@@ -23,6 +24,7 @@ unset registry_token
 
 compose=(docker compose --project-name ewap-local --env-file "$runtime_env" -f compose.local.yml -f compose.release.json)
 "${compose[@]}" config --quiet
+python3 "$release/scripts/lightsail_backup.py" "$install_root" "$release"
 "${compose[@]}" pull api migrate worker web ai-service
 
 # The existing Compose dependency graph runs migrate and requires it to succeed

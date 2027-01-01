@@ -19,6 +19,7 @@ function render(manifest) {
 function validManifest() {
   return {
     commit,
+    attestations: ['sbom', 'slsa-provenance'],
     images: Object.fromEntries(
       imageNames.map((name) => [name, `${registry}-${name}@sha256:${digest}`]),
     ),
@@ -49,5 +50,17 @@ test('rejects a manifest for another commit', () => {
 test('rejects a mutable image reference', () => {
   const manifest = validManifest();
   manifest.images.api = `${registry}-api:latest`;
+  assert.notEqual(render(manifest).status, 0);
+});
+
+test('rejects a manifest without verified image attestations', () => {
+  const manifest = validManifest();
+  delete manifest.attestations;
+  assert.notEqual(render(manifest).status, 0);
+});
+
+test('rejects an unexpected attestation set', () => {
+  const manifest = validManifest();
+  manifest.attestations = ['sbom'];
   assert.notEqual(render(manifest).status, 0);
 });

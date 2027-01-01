@@ -5,6 +5,8 @@
 # Compiled output
 **/dist/
 **/build/
+**/__pycache__/
+*.py[cod]
 
 *.tsbuildinfo
 ewap-api-secrets.json
