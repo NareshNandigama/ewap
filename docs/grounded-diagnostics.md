@@ -166,7 +166,9 @@ ai-service/.venv/bin/python -m ewap_ai.evaluate \
 
 Live commands can incur provider charges and therefore require an explicit
 positive `--max-cases` bound enforced by both the CLI and evaluator API; the
-report records the available case count and selected limit. The configured graph retains its
+report records the available case count and selected limit. For an additional
+cost guard, provide both token prices and a positive `--max-estimated-usd`; the
+runner stops after a response would exceed that estimate. The configured graph retains its
 input/output/deadline/concurrency bounds. Results contain only case IDs, split,
 category, outcome, sanitized failure reason, latency, and successful-call token
 usage, not prompts, credentials, or model text. For a cost estimate, supply both

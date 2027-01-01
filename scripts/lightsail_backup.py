@@ -9,6 +9,19 @@ import subprocess
 import sys
 
 
+MIN_FREE_BYTES = 256 * 1024 * 1024
+
+
+def ensure_free_space(path: Path, minimum_bytes: int = MIN_FREE_BYTES) -> None:
+    stats = os.statvfs(path)
+    available = stats.f_bavail * stats.f_frsize
+    if available < minimum_bytes:
+        raise RuntimeError(
+            f"insufficient free space for backup: {available} bytes available, "
+            f"{minimum_bytes} required"
+        )
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as archive:
@@ -27,6 +40,7 @@ def create_backup(install_root: Path, release: Path, now: datetime | None = None
     backups = install_root / "backups"
     backups.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(backups, 0o700)
+    ensure_free_space(backups)
     timestamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
     final = backups / f"ewap-{timestamp}.dump"
     temporary = backups / f".{final.name}.tmp"

@@ -120,3 +120,12 @@ def test_rejects_unbounded_or_invalid_live_case_limits(value):
 def test_evaluator_rejects_unbounded_live_calls():
     with pytest.raises(ValueError, match='max_cases'):
         asyncio.run(evaluate(CASES[:1], provider='openai'))
+
+
+def test_evaluator_stops_when_estimated_budget_is_exceeded():
+    result = asyncio.run(evaluate(
+        CASES[:2], input_price=1, output_price=1, max_estimated_usd=0.0001
+    ))
+    assert result['summary']['budgetExceeded']
+    assert result['cases'][0]['budgetExceeded']
+    assert not result['completed']

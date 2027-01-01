@@ -99,6 +99,8 @@ custom-format PostgreSQL archive in `/home/ubuntu/ewap/backups`, verifies that
 three newest archives. Failure to create or validate the archive stops the
 rollout before migration. These same-host archives are a short rollback aid;
 they are not encrypted off-site backups or point-in-time recovery.
+The backup helper also requires at least 256 MiB free on the backup filesystem
+before starting `pg_dump`, avoiding a partial archive after host disk pressure.
 The deployment manifest is also rejected unless it records both verified
 `sbom` and `slsa-provenance` attestations; old or hand-edited manifests cannot
 be used for a rollout.

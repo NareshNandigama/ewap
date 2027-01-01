@@ -785,3 +785,13 @@ Lightsail release composition now requires the manifest to record both verified
 SBOM and SLSA provenance types before accepting digest-pinned images. Regression
 tests reject missing or unexpected attestation sets, preventing stale manifests
 from bypassing the publication verification gate.
+
+The Lightsail backup helper now fails before `pg_dump` when the backup
+filesystem has less than 256 MiB available. This protects the migration gate
+from the previously observed host disk-exhaustion failure; the threshold is
+unit-tested without reading a real host filesystem.
+
+Live evaluation also supports an optional token-price `--max-estimated-usd`
+guard. It records `budgetExceeded` and stops before the next case after the
+running estimate crosses the configured amount. This is an estimate, not a
+provider billing guarantee.

@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts.lightsail_backup import create_backup, verify_checksum
+from scripts.lightsail_backup import create_backup, ensure_free_space, verify_checksum
 
 
 class LightsailBackupTest(unittest.TestCase):
@@ -64,6 +64,15 @@ class LightsailBackupTest(unittest.TestCase):
             archive.write_bytes(b"tampered")
             with self.assertRaisesRegex(RuntimeError, "checksum verification failed"):
                 verify_checksum(archive, checksum)
+
+    def test_rejects_low_disk_space_before_backup(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("scripts.lightsail_backup.os.statvfs") as statvfs:
+                statvfs.return_value.f_bavail = 1
+                statvfs.return_value.f_frsize = 4096
+                with self.assertRaisesRegex(RuntimeError, "insufficient free space"):
+                    ensure_free_space(root, minimum_bytes=4096 * 2)
 
 
 if __name__ == "__main__":
